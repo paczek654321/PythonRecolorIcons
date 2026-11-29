@@ -20,9 +20,9 @@ def is_svg(path):
 	except (ET.ParseError, OSError, ValueError):
 		return False
 
-def get_svg_paths(path):
+def get_file_paths(path):
 	for file_path in Path(path).rglob('*'):
-		if file_path.is_file() and is_svg(file_path):
+		if file_path.is_file():
 			yield file_path
 
 def transform_color(string):
@@ -33,15 +33,18 @@ def transform_color(string):
 	except Exception:
 		return string
 
+def generate_output_path(file_path):
+	path = cache_path / file_path.relative_to(args.input_path)
+	path.parent.mkdir(parents=True, exist_ok=True)
+	
+	return path
+
 def process_svg_file(path):
 	content = path.read_text(encoding="utf-8")
 
 	content = COLOR_PATTERN.sub(lambda match: transform_color(match.group()), content)
 
-	output_path = cache_path / path.relative_to(args.input_path)
-
-	output_path.parent.mkdir(parents=True, exist_ok=True)
-	output_path.write_text(content, encoding="utf-8")
+	generate_output_path(path).write_text(content, encoding="utf-8")
 
 def generate_cache_path():
 	input_path_hash = hashlib.sha256(str(args.input_path).encode()).hexdigest()
@@ -83,8 +86,11 @@ if (args.output_path.exists()):
 	sys.exit(1)
 
 if (not cache_path.exists()):
-	for path in get_svg_paths(args.input_path):
-		process_svg_file(path)
+	for path in get_file_paths(args.input_path):
+		if (is_svg(path)):
+			process_svg_file(path)
+		else:
+			Path(path).copy(generate_output_path(path))
 
 args.output_path.parent.mkdir(parents=True, exist_ok=True)
 cache_path.copy(args.output_path)
